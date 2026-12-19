@@ -59,9 +59,12 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Fprintln(os.Stderr, "GOOGLE_FLIGHTS_URL:", searchURL.String())
+	probeURL := *searchURL
+	probeURL.Path = "/travel/flights/search"
+	fmt.Fprintln(os.Stderr, "GOOGLE_FLIGHTS_PROBE_URL:", probeURL.String())
 
 	// Diagnóstico separado: comprueba qué HTML entrega Google al runner.
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL.String(), nil)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, probeURL.String(), nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error creando petición HTTP:", err)
 		os.Exit(1)
