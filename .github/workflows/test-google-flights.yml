@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout
+      - name: Checkout flightbot
         uses: actions/checkout@v4
 
       - name: Install Node
@@ -20,9 +20,16 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install Google Flights client
+      - name: Checkout fli-js source
+        run: git clone --depth 1 https://github.com/TheBoroer/google-flights-mcp.git "$RUNNER_TEMP/google-flights-mcp"
+
+      - name: Build fli-js
+        working-directory: ${{ runner.temp }}/google-flights-mcp/fli-js
+        run: npm install && npm run build
+
+      - name: Install local fli-js package
         working-directory: tools/google_flights_probe
-        run: npm install --no-save fli-js@0.0.4
+        run: npm install --no-save "$RUNNER_TEMP/google-flights-mcp/fli-js"
 
       - name: Search EZE to MTR (20 days)
         working-directory: tools/google_flights_probe
