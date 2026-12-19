@@ -80,9 +80,10 @@ For full technical details, see [docs/api-investigation.md](docs/api-investigati
 
 | Origin | Destination | Threshold | Trip Type |
 |--------|-------------|-----------|-----------|
-| EZE | MTR | ≤ USD 650 | Round trip, 20 days |
-| AEP | MTR | ≤ USD 650 | Round trip, 20 days |
+| EZE | MTR | USD 650–1,500 (inclusive) | Round trip, 20 days |
+| AEP | MTR | USD 650–1,500 (inclusive) | Round trip, 20 days |
 
+**Price range:** Alerts only for complete round-trip fares from USD 650 to USD 1,500, inclusive.  
 **Search window:** Departures 20–25 January 2027; each return is exactly 20 days after departure.  
 **Source:** Google Flights via SerpApi, Colombian market (`gl=co`).  
 **Schedule:** 06:00 and 18:00 UTC (03:00 and 15:00 Argentina time).  

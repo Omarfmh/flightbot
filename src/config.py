@@ -94,6 +94,7 @@ def _parse_routes(raw_routes: list[dict]) -> list[RouteConfig]:
 
         # Validar umbrales — necesita al menos uno
         threshold_usd = r.get("threshold_usd")
+        min_threshold_usd = r.get("min_threshold_usd")
         threshold_ars = r.get("threshold_ars")
 
         if threshold_usd is None and threshold_ars is None:
@@ -103,11 +104,30 @@ def _parse_routes(raw_routes: list[dict]) -> list[RouteConfig]:
             )
             continue
 
+        if min_threshold_usd is not None and threshold_usd is None:
+            logger.warning(
+                "Ruta %s→%s: min_threshold_usd requiere threshold_usd como máximo, salteando.",
+                origin, destination,
+            )
+            continue
+        if (
+            min_threshold_usd is not None
+            and float(min_threshold_usd) > float(threshold_usd)
+        ):
+            logger.warning(
+                "Ruta %s→%s: mínimo USD mayor que máximo USD, salteando.",
+                origin, destination,
+            )
+            continue
+
         route = RouteConfig(
             origin=origin,
             destination=destination,
             sources=sources,
             threshold_usd=float(threshold_usd) if threshold_usd is not None else None,
+            min_threshold_usd=(
+                float(min_threshold_usd) if min_threshold_usd is not None else None
+            ),
             threshold_ars=float(threshold_ars) if threshold_ars is not None else None,
             months_ahead=int(r.get("months_ahead", 6)),
             trip_type=r.get("trip_type", "round_trip"),

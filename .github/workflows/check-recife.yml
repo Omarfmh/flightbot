@@ -3,9 +3,10 @@ name: Check Montería (Google Flights via SerpApi)
 on:
   push:
     branches:
-      - fix/google-flights-roundtrip
+      - main
     paths:
       - .github/workflows/check-recife.yml
+      - config/routes-recife.json
   schedule:
     - cron: '0 6,18 * * *'
   workflow_dispatch:

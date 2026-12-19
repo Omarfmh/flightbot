@@ -86,6 +86,25 @@ def _is_below_threshold(
         )
         return False
 
+    rate = settings.manual_usd_to_ars
+
+    # El mínimo USD es inclusivo; normalizar también precios ARS si corresponde.
+    if route.min_threshold_usd is not None:
+        if currency == "USD":
+            price_in_usd = price
+        elif currency == "ARS" and rate > 0:
+            price_in_usd = price / rate
+        else:
+            price_in_usd = None
+
+        if price_in_usd is not None and price_in_usd < route.min_threshold_usd:
+            logger.debug(
+                "⏭️ %s→%s %s: USD %.2f por debajo del mínimo USD %.2f",
+                result.origin, result.destination, result.date,
+                price_in_usd, route.min_threshold_usd,
+            )
+            return False
+
     # Caso 1: Precio en USD, umbral en USD → comparación directa
     if currency == "USD" and route.threshold_usd is not None:
         if price <= route.threshold_usd:
@@ -107,8 +126,6 @@ def _is_below_threshold(
             return True
 
     # Caso 3: Conversión de moneda con tipo de cambio manual
-    rate = settings.manual_usd_to_ars
-
     if currency == "USD" and route.threshold_ars is not None and rate > 0:
         # Convertir USD a ARS para comparar
         price_in_ars = price * rate

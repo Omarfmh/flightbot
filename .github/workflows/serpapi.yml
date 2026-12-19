@@ -7,6 +7,10 @@ on:
       - "src/notifier.py"
       - "tests/test_google_flights.py"
       - "requirements.txt"
+      - "src/checker.py"
+      - "src/config.py"
+      - "src/models.py"
+      - "tests/test_checker.py"
       - ".github/workflows/serpapi.yml"
       - "scripts/serpapi_smoke.py"
   pull_request:
@@ -15,6 +19,10 @@ on:
       - "src/notifier.py"
       - "tests/test_google_flights.py"
       - "requirements.txt"
+      - "src/checker.py"
+      - "src/config.py"
+      - "src/models.py"
+      - "tests/test_checker.py"
       - ".github/workflows/serpapi.yml"
       - "scripts/serpapi_smoke.py"
   workflow_dispatch:

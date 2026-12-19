@@ -53,6 +53,7 @@ class RouteConfig:
     destination: str
     sources: list[str]  # ["level", "sky", "google_flights"]
     threshold_usd: float | None = None
+    min_threshold_usd: float | None = None
     threshold_ars: float | None = None
     months_ahead: int = 6  # Cuántos meses hacia adelante escanear
     trip_type: str = "round_trip"  # "round_trip" o "one_way"
