@@ -16,7 +16,8 @@ from src.models import RouteConfig
 START_DATE = date(2027, 1, 20)
 END_DATE = date(2027, 1, 25)
 RETURN_DAYS = 20
-THRESHOLD_USD = 650
+MIN_THRESHOLD_USD = 650
+MAX_THRESHOLD_USD = 759
 
 
 def main() -> int:
@@ -37,7 +38,8 @@ def main() -> int:
             origin=origin,
             destination="MTR",
             sources=["google_flights"],
-            threshold_usd=THRESHOLD_USD,
+            min_threshold_usd=MIN_THRESHOLD_USD,
+            threshold_usd=MAX_THRESHOLD_USD,
             trip_type="round_trip",
             depart_from=START_DATE.isoformat(),
             depart_to=END_DATE.isoformat(),
@@ -64,20 +66,20 @@ def main() -> int:
         print(f"Valid round-trip rows: {len(fares)}", flush=True)
 
         for fare in fares:
-            within_threshold = fare["price"] <= THRESHOLD_USD
+            within_threshold = MIN_THRESHOLD_USD <= fare["price"] <= MAX_THRESHOLD_USD
             if within_threshold:
                 alert_candidates += 1
             print(
                 f"{fare['departure_date']} → {fare['return_date']}: "
                 f"USD {fare['price']:.2f}"
-                + ("  [UNDER USD 650]" if within_threshold else ""),
+                + ("  [IN ALERT RANGE]" if within_threshold else ""),
                 flush=True,
             )
         total_fares += len(fares)
 
     print(
         f"\nLive smoke test completed. Complete round-trip prices: {total_fares}; "
-        f"prices at/below USD {THRESHOLD_USD}: {alert_candidates}.",
+        f"prices in USD {MIN_THRESHOLD_USD}-{MAX_THRESHOLD_USD}: {alert_candidates}.",
         flush=True,
     )
     if total_fares != 12:

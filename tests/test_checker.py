@@ -31,7 +31,7 @@ def routes():
             destination="MTR",
             sources=["google_flights"],
             min_threshold_usd=650,
-            threshold_usd=1500,
+            threshold_usd=759,
         ),
         RouteConfig(
             origin="EZE",
@@ -136,12 +136,12 @@ def test_usd_at_minimum_is_included(settings, routes):
 
 
 def test_usd_at_maximum_is_included(settings, routes):
-    results = [_make_result("EZE", "MTR", 1500, "USD")]
+    results = [_make_result("EZE", "MTR", 759, "USD")]
     alerts = check_prices(results, routes, settings)
     assert len(alerts) == 1
-    assert alerts[0].price == 1500
+    assert alerts[0].price == 759
 
 
 def test_usd_above_maximum_is_ignored(settings, routes):
-    results = [_make_result("EZE", "MTR", 1500.01, "USD")]
+    results = [_make_result("EZE", "MTR", 759.01, "USD")]
     assert check_prices(results, routes, settings) == []
