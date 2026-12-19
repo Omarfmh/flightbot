@@ -61,3 +61,13 @@ def test_link_is_omitted_when_return_date_is_invalid():
     assert _google_flights_search_url(
         _make_result(date="2027-01-23 → not-a-date")
     ) is None
+
+
+def test_telegram_alert_starts_with_nala_greeting():
+    message = _format_message(_make_result())
+
+    assert message.startswith(
+        "Hola , soy nala y encontre estos vuelos para que me vengas a ver"
+    )
+    assert message.index("Hola , soy nala") < message.index("ALERTA DE PRECIO")
+    assert message.index("Hola , soy nala") < message.index("Ver opciones y comprar")

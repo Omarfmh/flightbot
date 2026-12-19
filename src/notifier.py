@@ -124,6 +124,8 @@ def _format_message(result: PriceResult, is_price_drop: bool = False) -> str:
     header_text = "BAJÓ MÁS" if is_price_drop else "ALERTA DE PRECIO"
 
     lines = [
+        "Hola , soy nala y encontre estos vuelos para que me vengas a ver",
+        "",
         f"{header_emoji} <b>{header_text} — {result.origin} → {result.destination}</b>",
         "",
         f"💰 <b>{result.display_price}</b> ({result.airline})",
