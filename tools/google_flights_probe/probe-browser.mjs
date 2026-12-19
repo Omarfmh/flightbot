@@ -1,18 +1,14 @@
-import { chromium } from "playwright";
+import { webkit } from "playwright";
 
 const url = "https://www.google.com/travel/flights/search?tfs=CBwQAhokEgoyMDI3LTAxLTIwag0IAhIJL20vMDFseTVtcgcIARIDTVRSGiQSCjIwMjctMDItMDlqBwgBEgNNVFJyDQgCEgkvbS8wMWx5NW1AAUgBcAGCAQsI____________AZgBAQ&curr=USD&gl=ar&hl=en";
 
-const browser = await chromium.launch({
-  headless: true,
-  args: ["--no-sandbox", "--disable-dev-shm-usage"],
-});
+const browser = await webkit.launch({ headless: true });
 
 try {
   const context = await browser.newContext({
     locale: "en-US",
     timezoneId: "America/Argentina/Buenos_Aires",
     viewport: { width: 1440, height: 1000 },
-    userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   });
   const page = await context.newPage();
   const response = await page.goto(url, {
@@ -54,7 +50,7 @@ try {
     process.exitCode = 2;
   }
 } catch (error) {
-  console.error("CHROMIUM_ERROR:", error?.stack ?? String(error));
+  console.error("WEBKIT_ERROR:", error?.stack ?? String(error));
   process.exitCode = 1;
 } finally {
   await browser.close();
