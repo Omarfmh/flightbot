@@ -1,4 +1,4 @@
-name: Test Google Flights (Chromium)
+name: Test Google Flights (WebKit on macOS)
 
 on:
   workflow_dispatch:
@@ -9,8 +9,8 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout flightbot
         uses: actions/checkout@v4
@@ -24,10 +24,10 @@ jobs:
         working-directory: tools/google_flights_probe
         run: npm install --no-save playwright
 
-      - name: Install Chromium
+      - name: Install WebKit
         working-directory: tools/google_flights_probe
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install webkit
 
-      - name: Search Google Flights in Chromium
+      - name: Search Google Flights in WebKit
         working-directory: tools/google_flights_probe
         run: node probe-browser.mjs
