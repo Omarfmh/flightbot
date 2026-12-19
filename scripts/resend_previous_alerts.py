@@ -8,6 +8,9 @@ import asyncio
 import logging
 import os
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.models import PriceResult
 from src.notifier import send_alert
