@@ -1,91 +1,54 @@
-import {
-  Airport,
-  FlightSearchFilters,
-  FlightSegment,
-  SearchFlights,
-  SeatType,
-  TripType,
-} from "fli-js";
+import { Client, extractPayload, parseFlightRow } from "fli-js/search";
 
-const [originCode, destinationCode, departureDate, returnDate] = process.argv.slice(2);
-if (!originCode || !destinationCode || !departureDate || !returnDate) {
-  console.error("Usage: node probe.mjs ORIGIN DESTINATION DEPARTURE_DATE RETURN_DATE");
-  process.exit(1);
-}
-
-const origin = Airport[originCode];
-const destination = Airport[destinationCode];
-if (!origin || !destination) {
-  console.error(`Unknown airport code: ${!origin ? originCode : destinationCode}`);
-  process.exit(1);
-}
-
-const filters = new FlightSearchFilters({
-  trip_type: TripType.ROUND_TRIP,
-  passenger_info: {
-    adults: 1,
-    children: 0,
-    infants_in_seat: 0,
-    infants_on_lap: 0,
-  },
-  flight_segments: [
-    new FlightSegment({
-      departure_airport: [[[origin, 0]]],
-      arrival_airport: [[[destination, 0]]],
-      travel_date: departureDate,
-    }),
-    new FlightSegment({
-      departure_airport: [[[destination, 0]]],
-      arrival_airport: [[[origin, 0]]],
-      travel_date: returnDate,
-    }),
-  ],
-  seat_type: SeatType.ECONOMY,
-});
-
-function compactFlight(flight) {
-  return {
-    price: flight.price,
-    currency: flight.currency,
-    duration_minutes: flight.duration,
-    stops: flight.stops,
-    legs: flight.legs.map((leg) => ({
-      airline: leg.airline,
-      flight_number: leg.flight_number,
-      from: leg.departure_airport,
-      to: leg.arrival_airport,
-      departure: leg.departure_datetime.toISOString(),
-      arrival: leg.arrival_datetime.toISOString(),
-    })),
-  };
-}
+const url = "https://www.google.com/travel/flights/search?tfs=CBwQAhokEgoyMDI3LTAxLTIwag0IAhIJL20vMDFseTVtcgcIARIDTVRSGiQSCjIwMjctMDItMDlqBwgCEgNNVFJyDQgBEgkvbS8wMWx5NW1AAUgBcAGCAQsI____________AZgBAQ&curr=USD&gl=ar&hl=en";
 
 try {
-  const search = new SearchFlights();
-  const results = await search.search(filters, {
-    currency: "USD",
-    language: "en",
-    country: "AR",
-    topN: 5,
-  });
+  const client = new Client();
+  const response = await client.get(url);
+  console.error("HTTP_STATUS:", response.status, response.statusText);
+  console.error("HTML_BYTES:", Buffer.byteLength(response.text));
+  console.error("HTML_HAS_TITLE:", response.text.includes("Google Flights"));
 
-  if (!results?.length) {
-    console.error("GOOGLE_FLIGHTS_EMPTY: la página no devolvió itinerarios parseables.");
+  const payload = extractPayload(response.text);
+  if (payload == null) {
+    console.error("DS1_NOT_FOUND: Google no devolvió el bloque ds:1");
     process.exit(2);
   }
 
-  const roundTrips = results.map((item) =>
-    Array.isArray(item) ? item.map(compactFlight) : [compactFlight(item)]
-  );
+  console.error("DS1_TOP_LEVEL_TYPE:", Array.isArray(payload) ? "array" : typeof payload);
+  console.error("DS1_TOP_LEVEL_LENGTH:", Array.isArray(payload) ? payload.length : "n/a");
+  if (!Array.isArray(payload)) {
+    console.error("DS1_VALUE:", JSON.stringify(payload).slice(0, 3000));
+    process.exit(2);
+  }
+
+  for (const index of [2, 3]) {
+    const section = payload[index];
+    console.error(
+      `DS1_INDEX_${index}:`,
+      Array.isArray(section) ? `array length=${section.length}` : String(section)
+    );
+    if (Array.isArray(section)) {
+      const rows = Array.isArray(section[0]) ? section[0] : [];
+      console.error(`DS1_INDEX_${index}_ROWS:`, rows.length);
+      let parsed = 0;
+      for (const row of rows) {
+        try {
+          parseFlightRow(row);
+          parsed++;
+        } catch {}
+      }
+      console.error(`DS1_INDEX_${index}_PARSED:`, parsed);
+    }
+  }
 
   console.log(JSON.stringify({
     source: "Google Flights",
-    origin: originCode,
-    destination: destinationCode,
-    departure: departureDate,
-    return: returnDate,
-    round_trips_found: roundTrips.length,
-    round_trips: roundTrips,
+    request: "exact browser-confirmed tfs URL",
+    html_bytes: Buffer.byteLength(response.text),
+    ds1_top_level_length: payload.length,
+    outbound_rows: Array.isArray(payload[2]?.[0]) ? payload[2][0].length : 0,
+    return_rows: Array.isArray(payload[3]?.[0]) ? payload[3][0].length : 0,
   }, null, 2));
 } catch (error) {
   console.error("GOOGLE_FLIGHTS_ERROR:", error?.stack ?? String(error));
