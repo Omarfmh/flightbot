@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "src/adapters/google_flights.py"
+      - "tests/test_notifier.py"
       - "src/notifier.py"
       - "tests/test_google_flights.py"
       - "requirements.txt"
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - "src/adapters/google_flights.py"
+      - "tests/test_notifier.py"
       - "src/notifier.py"
       - "tests/test_google_flights.py"
       - "requirements.txt"

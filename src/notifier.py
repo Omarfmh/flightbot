@@ -6,6 +6,8 @@ para mantener las dependencias al mínimo.
 """
 
 import logging
+from datetime import date
+from urllib.parse import urlencode
 
 import httpx
 
@@ -128,6 +130,13 @@ def _format_message(result: PriceResult, is_price_drop: bool = False) -> str:
         f"📅 {result.date}",
     ]
 
+    search_url = _google_flights_search_url(result)
+    if search_url:
+        lines.append(
+            f'🔗 <a href="{_escape_html(search_url)}">'
+            "Ver opciones y comprar en Google Flights</a>"
+        )
+
     # The calendar API does not return flight segments or stop counts.
     if result.stops < 0:
         lines.append("✈️ Escalas: consultar itinerario en Google Flights")
@@ -161,6 +170,50 @@ def _format_message(result: PriceResult, is_price_drop: bool = False) -> str:
     ])
 
     return "\n".join(lines)
+
+
+def _google_flights_search_url(result: PriceResult) -> str | None:
+    """Build a Google Flights round-trip search link for the alert dates.
+
+    Calendar fares do not identify one bookable itinerary. The link opens
+    the exact route/date search so the user can choose a flight and continue
+    to the airline or booking provider.
+    """
+    date_parts = result.date.split("→")
+    if len(date_parts) != 2:
+        return None
+
+    try:
+        departure_date = date.fromisoformat(date_parts[0].strip())
+        return_date = date.fromisoformat(date_parts[1].strip())
+    except ValueError:
+        return None
+
+    origin = result.origin.strip().upper()
+    destination = result.destination.strip().upper()
+    currency = result.currency.strip().upper()
+    if (
+        len(origin) != 3
+        or not origin.isalpha()
+        or len(destination) != 3
+        or not destination.isalpha()
+        or len(currency) != 3
+        or not currency.isalpha()
+        or return_date <= departure_date
+    ):
+        return None
+
+    query = (
+        f"Round trip flights from {origin} to {destination} "
+        f"on {departure_date.isoformat()} returning {return_date.isoformat()}"
+    )
+    params = urlencode({
+        "q": query,
+        "curr": currency,
+        "hl": "es",
+        "gl": "co",
+    })
+    return f"https://www.google.com/travel/flights/search?{params}"
 
 
 def _escape_html(text: str) -> str:
