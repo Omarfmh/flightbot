@@ -2,64 +2,37 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/maxmwang/goflights"
-	"google.golang.org/protobuf/encoding/protowire"
 )
 
+// googleFlightsHeaders reproduces the browser headers used by the current
+// Google Flights search-page transport. A bare HTTP 200 is not sufficient:
+// Google can return the page shell without the inline ds:1 flight payload.
+func googleFlightsHeaders() http.Header {
+	h := make(http.Header)
+	h.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+	h.Set("Accept-Language", "en-US,en;q=0.9")
+	h.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8")
+	h.Set("Sec-CH-UA", `"Chromium";v="131", "Not_A Brand";v="24", "Google Chrome";v="131"`)
+	h.Set("Sec-CH-UA-Mobile", "?0")
+	h.Set("Sec-CH-UA-Platform", `"macOS"`)
+	h.Set("Sec-Fetch-Dest", "document")
+	h.Set("Sec-Fetch-Mode", "navigate")
+	h.Set("Sec-Fetch-Site", "none")
+	h.Set("Sec-Fetch-User", "?1")
+	h.Set("Upgrade-Insecure-Requests", "1")
 
-func strField(dst []byte, n protowire.Number, s string) []byte {
-	dst = protowire.AppendTag(dst, n, protowire.BytesType)
-	return protowire.AppendString(dst, s)
-}
-
-func placeIDSearchURL(departure, ret string) string {
-	leg := func(date, from, to string) []byte {
-		var b []byte
-		b = strField(b, 2, date)
-		var a []byte
-		a = protowire.AppendTag(a, 1, protowire.VarintType)
-		a = protowire.AppendVarint(a, 2)
-		a = strField(a, 2, from)
-		b = protowire.AppendTag(b, 13, protowire.BytesType)
-		b = protowire.AppendBytes(b, a)
-		a = nil
-		a = protowire.AppendTag(a, 1, protowire.VarintType)
-		a = protowire.AppendVarint(a, 1)
-		a = strField(a, 2, to)
-		b = protowire.AppendTag(b, 14, protowire.BytesType)
-		return protowire.AppendBytes(b, a)
-	}
-	var t []byte
-	t = protowire.AppendTag(t, 1, protowire.VarintType)
-	t = protowire.AppendVarint(t, 28)
-	t = protowire.AppendTag(t, 2, protowire.VarintType)
-	t = protowire.AppendVarint(t, 2)
-	for _, l := range [][]byte{leg(departure, "/m/01ly5m", "MTR"), leg(ret, "MTR", "/m/01ly5m")} {
-		t = protowire.AppendTag(t, 3, protowire.BytesType)
-		t = protowire.AppendBytes(t, l)
-	}
-	for _, n := range []protowire.Number{8, 9, 14} {
-		t = protowire.AppendTag(t, n, protowire.VarintType)
-		t = protowire.AppendVarint(t, 1)
-	}
-	var tail []byte
-	tail = protowire.AppendTag(tail, 1, protowire.VarintType)
-	tail = protowire.AppendVarint(tail, ^uint64(0))
-	t = protowire.AppendTag(t, 16, protowire.BytesType)
-	t = protowire.AppendBytes(t, tail)
-	t = protowire.AppendTag(t, 19, protowire.VarintType)
-	t = protowire.AppendVarint(t, 1)
-	return "https://www.google.com/travel/flights/search?tfs=" + base64.RawURLEncoding.EncodeToString(t) + "&curr=USD&gl=ar&hl=en"
+	// Google uses SOCS for consent state. This accepted-consent value is
+	// public and is scoped to requests sent to Google.
+	h.Set("Cookie", "SOCS=CAISNQgQEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjQwMzE3LjA5X3AwGgJlbiADGgYIgLC_rwY")
+	return h
 }
 
 type Output struct {
@@ -101,78 +74,34 @@ func main() {
 		TripType(goflights.TripTypeRoundTrip).
 		Flights(outbound, inbound)
 
-	searchURL, urlErr := req.URL()
-	if urlErr != nil {
-		fmt.Fprintln(os.Stderr, "Error construyendo URL:", urlErr)
+	searchURL, err := req.URL()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error construyendo URL:", err)
 		os.Exit(1)
 	}
 	fmt.Fprintln(os.Stderr, "GOOGLE_FLIGHTS_URL:", searchURL.String())
-	probeURL, _ := http.NewRequest(http.MethodGet, placeIDSearchURL(departureDate, returnDate), nil)
-	fmt.Fprintln(os.Stderr, "GOOGLE_PLACE_ID_URL:", probeURL.URL.String())
+	fmt.Fprintln(os.Stderr, "HTTP_HEADERS: Chrome 131 + SOCS consent")
+	fmt.Fprintln(os.Stderr, "SEARCH_TRANSPORT: Request.ExecuteWith (same URL and parser)")
 
-	// Diagnóstico separado: comprueba qué HTML entrega Google al runner.
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, probeURL.URL.String(), nil)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error creando petición HTTP:", err)
-		os.Exit(1)
-	}
-	httpReq.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
-	httpReq.Header.Set("Accept-Language", "en-US,en;q=0.9")
-	resp, err := http.DefaultClient.Do(httpReq)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error HTTP Google:", err)
-		os.Exit(1)
-	}
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	resp.Body.Close()
-	if readErr != nil {
-		fmt.Fprintln(os.Stderr, "Error leyendo HTML:", readErr)
-		os.Exit(1)
-	}
-	page := string(body)
-	fmt.Fprintln(os.Stderr, "HTTP_STATUS:", resp.Status)
-	fmt.Fprintln(os.Stderr, "CONTENT_TYPE:", resp.Header.Get("Content-Type"))
-	fmt.Fprintln(os.Stderr, "HTML_BYTES:", len(body))
-	fmt.Fprintln(os.Stderr, "HAS_DS1:", strings.Contains(page, "key: 'ds:1'"))
-	fmt.Fprintln(os.Stderr, "HAS_AF_INIT:", strings.Contains(page, "AF_initDataCallback"))
-	fmt.Fprintln(os.Stderr, "HAS_CONSENT:", strings.Contains(strings.ToLower(page), "consent"))
-	fmt.Fprintln(os.Stderr, "HAS_CAPTCHA:", strings.Contains(strings.ToLower(page), "captcha"))
-	if i := strings.Index(page, "key: 'ds:1'"); i >= 0 {
-		start := i
-		if start > 250 { start -= 250 }
-		end := i + 1800
-		if end > len(page) { end = len(page) }
-		fmt.Fprintln(os.Stderr, "DS1_CONTEXT:", strings.ReplaceAll(page[start:end], "\\n", " "))
-	}
-	if i := strings.Index(strings.ToLower(page), "captcha"); i >= 0 {
-		start := i - 250
-		if start < 0 { start = 0 }
-		end := i + 500
-		if end > len(page) { end = len(page) }
-		fmt.Fprintln(os.Stderr, "CAPTCHA_CONTEXT:", strings.ReplaceAll(page[start:end], "\\n", " "))
-	}
-	if i := strings.Index(strings.ToLower(page), "<title"); i >= 0 {
-		end := strings.Index(page[i:], "</title>")
-		if end >= 0 {
-			fmt.Fprintln(os.Stderr, "HTML_TITLE:", strings.TrimSpace(page[i:i+end+8]))
-		}
-	}
-
-	departures, err := req.Execute(ctx)
+	// Important: ExecuteWith sends the same headers and then parses the
+	// response from this exact Request. Do not make a separate diagnostic
+	// request and then accidentally execute a different URL via Execute.
+	headers := googleFlightsHeaders()
+	departures, err := req.ExecuteWith(ctx, &http.Client{Timeout: 90 * time.Second}, headers)
 	if err != nil && !errors.Is(err, goflights.ErrPartialResults) && !errors.Is(err, goflights.ErrNoFlights) {
-		fmt.Fprintln(os.Stderr, "Error buscando ida:", err)
+		fmt.Fprintln(os.Stderr, "Error buscando ida en Google Flights:", err)
 		os.Exit(1)
 	}
 
 	if len(departures) == 0 {
-		fmt.Fprintln(os.Stderr, "IDA_SIN_RESULTADOS; error devuelto por libreria:", err)
+		fmt.Fprintln(os.Stderr, "IDA_SIN_RESULTADOS; respuesta de Google:", err)
 		os.Exit(2)
 	}
 
 	outbound.SelectOption(departures[0])
-	returns, err := req.Execute(ctx)
+	returns, err := req.ExecuteWith(ctx, &http.Client{Timeout: 90 * time.Second}, headers)
 	if err != nil && !errors.Is(err, goflights.ErrPartialResults) && !errors.Is(err, goflights.ErrNoFlights) {
-		fmt.Fprintln(os.Stderr, "Error buscando regreso:", err)
+		fmt.Fprintln(os.Stderr, "Error buscando regreso en Google Flights:", err)
 		os.Exit(1)
 	}
 
@@ -182,7 +111,7 @@ func main() {
 		Outbound: departures, Returns: returns,
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, "Error escribiendo resultados:", err)
 		os.Exit(1)
 	}
 }
