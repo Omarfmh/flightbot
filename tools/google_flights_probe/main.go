@@ -87,6 +87,20 @@ func main() {
 	fmt.Fprintln(os.Stderr, "HAS_AF_INIT:", strings.Contains(page, "AF_initDataCallback"))
 	fmt.Fprintln(os.Stderr, "HAS_CONSENT:", strings.Contains(strings.ToLower(page), "consent"))
 	fmt.Fprintln(os.Stderr, "HAS_CAPTCHA:", strings.Contains(strings.ToLower(page), "captcha"))
+	if i := strings.Index(page, "key: 'ds:1'"); i >= 0 {
+		start := i
+		if start > 250 { start -= 250 }
+		end := i + 1800
+		if end > len(page) { end = len(page) }
+		fmt.Fprintln(os.Stderr, "DS1_CONTEXT:", strings.ReplaceAll(page[start:end], "\\n", " "))
+	}
+	if i := strings.Index(strings.ToLower(page), "captcha"); i >= 0 {
+		start := i - 250
+		if start < 0 { start = 0 }
+		end := i + 500
+		if end > len(page) { end = len(page) }
+		fmt.Fprintln(os.Stderr, "CAPTCHA_CONTEXT:", strings.ReplaceAll(page[start:end], "\\n", " "))
+	}
 	if i := strings.Index(strings.ToLower(page), "<title"); i >= 0 {
 		end := strings.Index(page[i:], "</title>")
 		if end >= 0 {
