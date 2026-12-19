@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -13,12 +12,12 @@ import (
 )
 
 type Output struct {
-	Origin      string                       `json:"origin"`
-	Destination string                       `json:"destination"`
-	Departure   string                       `json:"departure"`
-	Return      string                       `json:"return"`
-	Outbound    []goflights.FlightOption     `json:"outbound"`
-	Returns     []goflights.FlightOption     `json:"returns"`
+	Origin      string                   `json:"origin"`
+	Destination string                   `json:"destination"`
+	Departure   string                   `json:"departure"`
+	Return      string                   `json:"return"`
+	Outbound    []goflights.FlightOption `json:"outbound"`
+	Returns     []goflights.FlightOption `json:"returns"`
 }
 
 func main() {
@@ -51,21 +50,28 @@ func main() {
 		TripType(goflights.TripTypeRoundTrip).
 		Flights(outbound, inbound)
 
+	searchURL, urlErr := req.URL()
+	if urlErr != nil {
+		fmt.Fprintln(os.Stderr, "Error construyendo URL:", urlErr)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, "GOOGLE_FLIGHTS_URL:", searchURL.String())
+
 	departures, err := req.Execute(ctx)
-	if err != nil && !errors.Is(err, goflights.ErrPartialResults) {
+	if err != nil && !errors.Is(err, goflights.ErrPartialResults) && !errors.Is(err, goflights.ErrNoFlights) {
 		fmt.Fprintln(os.Stderr, "Error buscando ida:", err)
 		os.Exit(1)
 	}
 
 	if len(departures) == 0 {
-		fmt.Fprintln(os.Stderr, "Google no devolvió vuelos de ida.")
+		fmt.Fprintln(os.Stderr, "IDA_SIN_RESULTADOS; error devuelto por libreria:", err)
 		os.Exit(2)
 	}
 
 	outbound.SelectOption(departures[0])
 
 	returns, err := req.Execute(ctx)
-	if err != nil && !errors.Is(err, goflights.ErrPartialResults) {
+	if err != nil && !errors.Is(err, goflights.ErrPartialResults) && !errors.Is(err, goflights.ErrNoFlights) {
 		fmt.Fprintln(os.Stderr, "Error buscando regreso:", err)
 		os.Exit(1)
 	}
