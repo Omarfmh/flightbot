@@ -157,7 +157,7 @@ def main() -> int:
                     or departure.strftime("%B %-d").lower() in body.lower()
                 )
                 result_loaded = bool(re.search(r"\d+\s+results? returned|No flights", body, re.I))
-                if response is None or response.status >= 400 or not result_loaded:
+                if response is None or response.status >= 400 or not result_loaded or not date_loaded:
                     failures.append({
                         "departure_date": departure.isoformat(),
                         "http_status": response.status if response else None,
