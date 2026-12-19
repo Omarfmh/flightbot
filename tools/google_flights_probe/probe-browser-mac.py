@@ -16,13 +16,13 @@ URL = (
 
 def snapshot(page):
     body = page.locator("body").inner_text(timeout=20000)
-    prices = list(dict.fromkeys(re.findall(r"(?:US\\$|\\$)\\s?[0-9][0-9,.]*", body)))[:30]
+    prices = list(dict.fromkeys(re.findall(r"(?:US\$|\$)\s?[0-9][0-9,.]*", body)))[:30]
     data = {
         "final_url": page.url,
         "title": page.title(),
         "body_chars": len(body),
-        "departure_date_visible": bool(re.search(r"\\bjan(?:uary)?\\s+20\\b", body, re.I)),
-        "return_date_visible": bool(re.search(r"\\bfeb(?:ruary)?\\s+9\\b", body, re.I)),
+        "departure_date_visible": bool(re.search(r"\bjan(?:uary)?\s+20\b", body, re.I)),
+        "return_date_visible": bool(re.search(r"\bfeb(?:ruary)?\s+9\b", body, re.I)),
         "prices_found": prices,
         "body": body[:12000],
     }
@@ -48,12 +48,12 @@ def main():
             if result["departure_date_visible"] and result["return_date_visible"]
             else "not_confirmed"
         )
-        print("\\n=== PRIMERA COMPROBACIÓN ===")
+        print("\n=== PRIMERA COMPROBACIÓN ===")
         print(json.dumps(result, ensure_ascii=False, indent=2))
 
         if result["first_check"] != "route_loaded":
             print(
-                "\\nLa ventana del navegador sigue abierta. "
+                "\nLa ventana del navegador sigue abierta. "
                 "Mira si Google muestra el viaje; si pide aceptar algo o pulsar Buscar, "
                 "hazlo y luego vuelve aquí y pulsa ENTER."
             )
@@ -68,7 +68,7 @@ def main():
                 if result["departure_date_visible"] and result["return_date_visible"]
                 else "not_confirmed"
             )
-            print("\\n=== COMPROBACIÓN FINAL ===")
+            print("\n=== COMPROBACIÓN FINAL ===")
             print(json.dumps(result, ensure_ascii=False, indent=2))
 
         browser.close()
