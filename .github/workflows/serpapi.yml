@@ -43,7 +43,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Run adapter tests
-        run: pytest -q tests/test_google_flights.py
+        run: pytest -q tests/test_google_flights.py tests/test_checker.py
 
   live-serpapi-calendar-smoke:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[live-smoke]'))
