@@ -1,6 +1,6 @@
 import { Client, extractPayload, parseFlightRow } from "fli-js/search";
 
-const url = "https://www.google.com/travel/flights/search?tfs=CBwQAhokEgoyMDI3LTAxLTIwag0IAhIJL20vMDFseTVtcgcIARIDTVRSGiQSCjIwMjctMDItMDlqBwgCEgNNVFJyDQgBEgkvbS8wMWx5NW1AAUgBcAGCAQsI____________AZgBAQ&curr=USD&gl=ar&hl=en";
+const url = "https://www.google.com/travel/flights/search?tfs=CBwQAhokEgoyMDI3LTAxLTIwag0IAhIJL20vMDFseTVtcgcIARIDTVRSGiQSCjIwMjctMDItMDlqBwgBEgNNVFJyDQgCEgkvbS8wMWx5NW1AAUgBcAGCAQsI____________AZgBAQ&curr=USD&gl=ar&hl=en";
 
 try {
   const client = new Client();
