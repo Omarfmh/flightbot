@@ -1,4 +1,4 @@
-name: Test Google Flights (fli-js)
+name: Test Google Flights (Chromium)
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout flightbot
         uses: actions/checkout@v4
@@ -20,17 +20,14 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Checkout fli-js source
-        run: git clone --depth 1 https://github.com/TheBoroer/google-flights-mcp.git "$RUNNER_TEMP/google-flights-mcp"
-
-      - name: Build fli-js
-        working-directory: ${{ runner.temp }}/google-flights-mcp/fli-js
-        run: npm install && npm run build
-
-      - name: Install local fli-js package
+      - name: Install Playwright
         working-directory: tools/google_flights_probe
-        run: npm install --no-save "$RUNNER_TEMP/google-flights-mcp/fli-js"
+        run: npm install --no-save playwright
 
-      - name: Search EZE to MTR (20 days)
+      - name: Install Chromium
         working-directory: tools/google_flights_probe
-        run: node probe.mjs EZE MTR 2027-01-20 2027-02-09
+        run: npx playwright install --with-deps chromium
+
+      - name: Search Google Flights in Chromium
+        working-directory: tools/google_flights_probe
+        run: node probe-browser.mjs
