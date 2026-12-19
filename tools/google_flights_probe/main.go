@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +13,54 @@ import (
 	"time"
 
 	"github.com/maxmwang/goflights"
+	"google.golang.org/protobuf/encoding/protowire"
 )
+
+
+func strField(dst []byte, n protowire.Number, s string) []byte {
+	dst = protowire.AppendTag(dst, n, protowire.BytesType)
+	return protowire.AppendString(dst, s)
+}
+
+func placeIDSearchURL(departure, ret string) string {
+	leg := func(date, from, to string) []byte {
+		var b []byte
+		b = strField(b, 2, date)
+		var a []byte
+		a = protowire.AppendTag(a, 1, protowire.VarintType)
+		a = protowire.AppendVarint(a, 2)
+		a = strField(a, 2, from)
+		b = protowire.AppendTag(b, 13, protowire.BytesType)
+		b = protowire.AppendBytes(b, a)
+		a = nil
+		a = protowire.AppendTag(a, 1, protowire.VarintType)
+		a = protowire.AppendVarint(a, 1)
+		a = strField(a, 2, to)
+		b = protowire.AppendTag(b, 14, protowire.BytesType)
+		return protowire.AppendBytes(b, a)
+	}
+	var t []byte
+	t = protowire.AppendTag(t, 1, protowire.VarintType)
+	t = protowire.AppendVarint(t, 28)
+	t = protowire.AppendTag(t, 2, protowire.VarintType)
+	t = protowire.AppendVarint(t, 2)
+	for _, l := range [][]byte{leg(departure, "/m/01ly5m", "MTR"), leg(ret, "MTR", "/m/01ly5m")} {
+		t = protowire.AppendTag(t, 3, protowire.BytesType)
+		t = protowire.AppendBytes(t, l)
+	}
+	for _, n := range []protowire.Number{8, 9, 14} {
+		t = protowire.AppendTag(t, n, protowire.VarintType)
+		t = protowire.AppendVarint(t, 1)
+	}
+	var tail []byte
+	tail = protowire.AppendTag(tail, 1, protowire.VarintType)
+	tail = protowire.AppendVarint(tail, ^uint64(0))
+	t = protowire.AppendTag(t, 16, protowire.BytesType)
+	t = protowire.AppendBytes(t, tail)
+	t = protowire.AppendTag(t, 19, protowire.VarintType)
+	t = protowire.AppendVarint(t, 1)
+	return "https://www.google.com/travel/flights/search?tfs=" + base64.RawURLEncoding.EncodeToString(t) + "&curr=USD&gl=ar&hl=en"
+}
 
 type Output struct {
 	Origin      string                   `json:"origin"`
@@ -59,12 +107,11 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Fprintln(os.Stderr, "GOOGLE_FLIGHTS_URL:", searchURL.String())
-	probeURL := *searchURL
-	probeURL.Path = "/travel/flights/search"
-	fmt.Fprintln(os.Stderr, "GOOGLE_FLIGHTS_PROBE_URL:", probeURL.String())
+	probeURL, _ := http.NewRequest(http.MethodGet, placeIDSearchURL(departureDate, returnDate), nil)
+	fmt.Fprintln(os.Stderr, "GOOGLE_PLACE_ID_URL:", probeURL.URL.String())
 
 	// Diagnóstico separado: comprueba qué HTML entrega Google al runner.
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, probeURL.String(), nil)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, probeURL.URL.String(), nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error creando petición HTTP:", err)
 		os.Exit(1)
