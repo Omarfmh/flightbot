@@ -1,4 +1,4 @@
-name: Test Google Flights Go
+name: Test Google Flights (fli-js)
 
 on:
   workflow_dispatch:
@@ -15,20 +15,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Go
-        uses: actions/setup-go@v5
+      - name: Install Node
+        uses: actions/setup-node@v4
         with:
-          go-version: '1.23'
-          cache: false
+          node-version: '24'
 
-      - name: Resolve Go dependencies
+      - name: Install Google Flights client
         working-directory: tools/google_flights_probe
-        run: go mod tidy
+        run: npm install --no-save fli-js@0.0.4
 
-      - name: Compile Google Flights probe
+      - name: Search EZE to MTR (20 days)
         working-directory: tools/google_flights_probe
-        run: go build -v -o probe .
-
-      - name: Search EZE to MTR
-        working-directory: tools/google_flights_probe
-        run: ./probe EZE MTR 2027-01-20 2027-02-09
+        run: node probe.mjs EZE MTR 2027-01-20 2027-02-09
