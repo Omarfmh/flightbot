@@ -132,6 +132,9 @@ def _format_message(result: PriceResult, is_price_drop: bool = False) -> str:
         f"📅 {result.date}",
     ]
 
+    if "HistoricalResend" in result.tags:
+        lines.append("↩️ Reenvío de alerta anterior")
+
     search_url = _google_flights_search_url(result)
     if search_url:
         lines.append(

@@ -71,3 +71,13 @@ def test_telegram_alert_starts_with_nala_greeting():
     )
     assert message.index("Hola , soy nala") < message.index("ALERTA DE PRECIO")
     assert message.index("Hola , soy nala") < message.index("Ver opciones y comprar")
+
+
+def test_historical_resend_is_marked_in_message():
+    result = _make_result(tags=["HistoricalResend"])
+    message = _format_message(result)
+
+    assert message.startswith(
+        "Hola , soy nala y encontre estos vuelos para que me vengas a ver"
+    )
+    assert "↩️ Reenvío de alerta anterior" in message

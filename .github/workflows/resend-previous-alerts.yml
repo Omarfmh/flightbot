@@ -1,0 +1,34 @@
+name: Resend previous Nala flight alerts
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - scripts/resend_previous_alerts.py
+
+permissions:
+  contents: read
+
+jobs:
+  resend-prior-alerts:
+    if: contains(github.event.head_commit.message, '[resend-nala-alerts]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Resend the 12 previous Telegram alerts
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/resend_previous_alerts.py
