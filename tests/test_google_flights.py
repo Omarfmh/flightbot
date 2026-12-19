@@ -1,126 +1,234 @@
-"""Tests for the Google Flights adapter (the only active source).
+"""Tests for the Google Flights Calendar adapter backed by SerpApi."""
 
-Tests de la lógica pura del adapter: generación de fechas de escaneo
-(ventana explícita y modo clásico) y serialización de resultados v3
-que cruza la frontera del subproceso.
-"""
-
-from dataclasses import dataclass, field
+import asyncio
 from datetime import date
 
+import pytest
+
 from src.adapters.google_flights import (
-    DAYS_BETWEEN_SCANS,
     GoogleFlightsAdapter,
-    _serialize_flights,
+    _extract_calendar_fares,
+    _search_google_round_trip_calendar,
 )
-from src.models import RouteConfig
+from src.models import AppSettings, RouteConfig
 
 TODAY = date(2026, 7, 8)
 
 
-def _make_route(**overrides) -> RouteConfig:
-    """Helper para crear rutas de prueba estilo BA→REC."""
+def _make_route(**overrides):
     defaults = dict(
         origin="EZE",
-        destination="REC",
+        destination="MTR",
         sources=["google_flights"],
-        threshold_usd=550,
+        threshold_usd=650,
+        trip_type="round_trip",
+        depart_from="2027-01-20",
+        depart_to="2027-01-25",
+        scan_step_days=1,
     )
     defaults.update(overrides)
     return RouteConfig(**defaults)
 
 
-# ─── _build_scan_dates: modo ventana explícita ───
-
-
 def test_window_scans_between_from_and_to():
-    """Ventana futura completa: escanea desde depart_from cada N días."""
     route = _make_route(depart_from="2026-08-01", depart_to="2026-08-31")
     dates = GoogleFlightsAdapter._build_scan_dates(route, TODAY)
     assert dates[0] == date(2026, 8, 1)
-    assert all(d <= date(2026, 8, 31) for d in dates)
-    assert (dates[1] - dates[0]).days == DAYS_BETWEEN_SCANS
+    assert dates[-1] == date(2026, 8, 31)
+    assert (dates[1] - dates[0]).days == 1
 
 
 def test_window_start_in_past_is_clamped_to_tomorrow():
-    """Si la ventana ya empezó, arranca mañana (nunca escanear el pasado)."""
     route = _make_route(depart_from="2026-07-01", depart_to="2026-07-20")
     dates = GoogleFlightsAdapter._build_scan_dates(route, TODAY)
-    assert dates[0] == TODAY + (date(2026, 7, 9) - TODAY)  # mañana
-    assert all(d > TODAY for d in dates)
+    assert dates[0] == date(2026, 7, 9)
+    assert all(day > TODAY for day in dates)
 
 
 def test_window_fully_in_past_yields_no_dates():
-    """Ventana ya vencida: no hay nada que escanear."""
     route = _make_route(depart_from="2026-05-01", depart_to="2026-06-01")
-    dates = GoogleFlightsAdapter._build_scan_dates(route, TODAY)
-    assert dates == []
+    assert GoogleFlightsAdapter._build_scan_dates(route, TODAY) == []
 
 
 def test_invalid_window_falls_back_to_classic_mode():
-    """Fechas malformadas: cae al modo clásico (months_ahead) sin crashear."""
-    route = _make_route(depart_from="not-a-date", depart_to="2026-08-31", months_ahead=2)
+    route = _make_route(
+        depart_from="not-a-date",
+        depart_to="2026-08-31",
+        months_ahead=2,
+    )
     dates = GoogleFlightsAdapter._build_scan_dates(route, TODAY)
-    assert dates  # generó fechas igual
+    assert dates
     assert dates[0] > TODAY
     assert (dates[-1] - TODAY).days <= 2 * 30
 
 
-# ─── _build_scan_dates: modo clásico ───
-
-
 def test_classic_mode_respects_active_months():
-    """Con active_months, solo genera fechas de esos meses."""
-    route = _make_route(months_ahead=6, active_months=[9, 10])
+    route = _make_route(
+        months_ahead=6,
+        active_months=[9, 10],
+        depart_from=None,
+        depart_to=None,
+    )
     dates = GoogleFlightsAdapter._build_scan_dates(route, TODAY)
     assert dates
-    assert all(d.month in (9, 10) for d in dates)
+    assert all(day.month in (9, 10) for day in dates)
 
 
 def test_classic_mode_without_active_months_scans_everything():
-    """Sin active_months, genera fechas continuas cada N días."""
-    route = _make_route(months_ahead=1, active_months=[])
+    route = _make_route(months_ahead=1, depart_from=None, depart_to=None)
     dates = GoogleFlightsAdapter._build_scan_dates(route, TODAY)
-    assert dates[0] == date(2026, 7, 9)  # mañana
+    assert dates[0] == date(2026, 7, 9)
     assert (dates[-1] - TODAY).days <= 30
 
 
-# ─── _serialize_flights (resultados fast-flights v3) ───
+def test_calendar_request_uses_one_query_for_date_window(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+
+        @staticmethod
+        def json():
+            return {"search_metadata": {"status": "Success"}, "prices": []}
+
+    def fake_get(url, *, params, timeout):
+        captured.update(url=url, params=params, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr("src.adapters.google_flights.httpx.get", fake_get)
+    payload = _search_google_round_trip_calendar(
+        _make_route(),
+        date(2027, 1, 20),
+        date(2027, 1, 25),
+        20,
+        api_key="test-key",
+    )
+
+    assert payload["search_metadata"]["status"] == "Success"
+    assert captured["url"] == "https://serpapi.com/search"
+    assert captured["params"] == {
+        "engine": "google_flights_calendar",
+        "departure_id": "EZE",
+        "arrival_id": "MTR",
+        "type": "1",
+        "date_range_start": "2027-01-20",
+        "date_range_end": "2027-01-25",
+        "round_trip_days": "20",
+        "currency": "USD",
+        "hl": "es",
+        "gl": "co",
+        "api_key": "test-key",
+    }
+    assert captured["timeout"] == 45
 
 
-@dataclass
-class _FakeSegment:
-    duration: int = 180
+def test_calendar_rows_are_filtered_to_exact_dates_and_twenty_day_returns():
+    payload = {
+        "prices": [
+            {"outbound_date": "2027-01-20", "return_date": "2027-02-09", "price": 612},
+            {"outbound_date": "2027-01-21", "return_date": "2027-02-11", "price": 590},
+            {"outbound_date": "2027-01-22", "return_date": "2027-02-11", "price": 0},
+            {"outbound_date": "2027-01-26", "return_date": "2027-02-15", "price": 580},
+            {"outbound_date": "bad-date", "return_date": "2027-02-09", "price": 550},
+        ]
+    }
+
+    fares = _extract_calendar_fares(
+        payload,
+        _make_route(),
+        {date(2027, 1, 20), date(2027, 1, 21), date(2027, 1, 22)},
+        20,
+    )
+    assert fares == [
+        {
+            "departure_date": date(2027, 1, 20),
+            "return_date": date(2027, 2, 9),
+            "price": 612.0,
+            "currency": "USD",
+        }
+    ]
 
 
-@dataclass
-class _FakeFlight:
-    """Imita el modelo Flights de fast-flights v3."""
-
-    price: int = 601
-    airlines: list = field(default_factory=lambda: ["Ethiopian", "Azul"])
-    flights: list = field(default_factory=lambda: [_FakeSegment(), _FakeSegment()])
-
-
-def test_serialize_joins_airlines_and_counts_stops():
-    """Aerolíneas unidas por coma; N segmentos = N-1 escalas."""
-    data = _serialize_flights([_FakeFlight()])
-    assert data == [{"name": "Ethiopian, Azul", "price": 601, "stops": 1}]
-
-
-def test_serialize_direct_flight_has_zero_stops():
-    """Un solo segmento = vuelo directo (0 escalas)."""
-    data = _serialize_flights([_FakeFlight(airlines=["Gol"], flights=[_FakeSegment()])])
-    assert data[0]["stops"] == 0
-    assert data[0]["name"] == "Gol"
+def test_calendar_keeps_lowest_duplicate_price_for_same_date():
+    payload = {
+        "prices": [
+            {"outbound_date": "2027-01-20", "return_date": "2027-02-09", "price": 630},
+            {"outbound_date": "2027-01-20", "return_date": "2027-02-09", "price": 610},
+        ]
+    }
+    fares = _extract_calendar_fares(
+        payload, _make_route(), {date(2027, 1, 20)}, 20
+    )
+    assert len(fares) == 1
+    assert fares[0]["price"] == 610
 
 
-def test_serialize_empty_airlines_gives_none_name():
-    """Sin aerolíneas conocidas, name queda None (el engine pone 'Unknown')."""
-    data = _serialize_flights([_FakeFlight(airlines=[])])
-    assert data[0]["name"] is None
+def test_adapter_queries_each_route_window_once_and_marks_stops_unknown(monkeypatch):
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2027, 1, 19)
+
+    monkeypatch.setattr("src.adapters.google_flights.date", FixedDate)
+    calls = []
+
+    def fake_search(route, start, end, return_days):
+        calls.append((route.origin, start, end, return_days))
+        return {
+            "search_metadata": {"status": "Success"},
+            "prices": [
+                {"outbound_date": "2027-01-20", "return_date": "2027-02-09", "price": 612},
+                {"outbound_date": "2027-01-21", "return_date": "2027-02-10", "price": 640},
+            ],
+        }
+
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(
+        "src.adapters.google_flights._search_google_round_trip_calendar",
+        fake_search,
+    )
+    monkeypatch.setattr("src.adapters.google_flights.asyncio.sleep", no_sleep)
+
+    adapter = GoogleFlightsAdapter(
+        AppSettings(
+            trip_duration_min_days=20,
+            trip_duration_max_days=20,
+            delay_between_requests_seconds=0,
+        )
+    )
+    results = asyncio.run(adapter.fetch_prices(_make_route()))
+
+    assert calls == [("EZE", date(2027, 1, 20), date(2027, 1, 25), 20)]
+    assert [result.price for result in results] == [612.0, 640.0]
+    assert results[0].date == "2027-01-20 → 2027-02-09"
+    assert results[0].currency == "USD"
+    assert results[0].stops == -1
 
 
-def test_serialize_empty_result_list():
-    """Lista vacía (FlightsNotFound) no rompe."""
-    assert _serialize_flights([]) == []
+def test_calendar_response_error_is_reported_without_leaking_api_key(monkeypatch):
+    class FakeResponse:
+        status_code = 429
+        text = "monthly search limit reached"
+
+    monkeypatch.setattr(
+        "src.adapters.google_flights.httpx.get",
+        lambda *_args, **_kwargs: FakeResponse(),
+    )
+    with pytest.raises(RuntimeError, match="HTTP 429"):
+        _search_google_round_trip_calendar(
+            _make_route(),
+            date(2027, 1, 20),
+            date(2027, 1, 25),
+            20,
+            api_key="do-not-log-this",
+        )
+
+
+def test_one_way_routes_are_rejected():
+    adapter = GoogleFlightsAdapter(AppSettings())
+    result = asyncio.run(adapter.fetch_prices(_make_route(trip_type="one_way")))
+    assert result == []

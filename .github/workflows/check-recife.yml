@@ -1,19 +1,21 @@
-name: Check Recife (BA→REC)
+name: Check Montería (Google Flights via SerpApi)
 
 on:
   schedule:
-    # Cada 12h: 06:00 y 18:00 UTC (03:00 y 15:00 Argentina)
     - cron: '0 6,18 * * *'
-
   workflow_dispatch:
 
-jobs:
-  check-recife:
-    runs-on: ubuntu-latest
-    timeout-minutes: 65
-    permissions:
-      contents: write
+permissions:
+  contents: write
 
+concurrency:
+  group: monteria-flight-scan
+  cancel-in-progress: false
+
+jobs:
+  check-monteria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,21 +35,29 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Restore alert state (recife)
+      - name: Restore alert state (Montería)
         uses: actions/cache@v4
         with:
           path: data/alert_state.json
-          key: alert-state-recife
-          restore-keys: alert-state-recife
+          key: alert-state-monteria
+          restore-keys: alert-state-monteria
 
-      - name: Run price checker (zona recife)
+      - name: Validate required secrets
         env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          # Token de Travelpayouts/Aviasales (opcional: sin él la fuente se saltea)
-          TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
-          TRAVELPAYOUTS_MARKET: ${{ vars.TRAVELPAYOUTS_MARKET }}
-        run: timeout 3600 python -m src.main --config config/routes-recife.json
+        run: |
+          test -n "$SERPAPI_API_KEY" || { echo "::error::Falta SERPAPI_API_KEY"; exit 1; }
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Falta TELEGRAM_BOT_TOKEN"; exit 1; }
+          test -n "$TELEGRAM_CHAT_ID" || { echo "::error::Falta TELEGRAM_CHAT_ID"; exit 1; }
+
+      - name: Run price checker (EZE/AEP → MTR, round trip)
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m src.main --config config/routes-recife.json
 
       - name: Commit alert history for dashboard
         if: always()
@@ -55,11 +65,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs/data/alerts.json 2>/dev/null || true
-          git diff --staged --quiet || (git commit -m "chore: update alert history [skip ci]" && git pull --rebase origin main && git push)
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update Montería alert history [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
-      - name: Save alert state (recife)
+      - name: Save alert state (Montería)
         uses: actions/cache/save@v4
         if: always()
         with:
           path: data/alert_state.json
-          key: alert-state-recife-${{ github.run_id }}
+          key: alert-state-monteria-${{ github.run_id }}

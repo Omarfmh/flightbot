@@ -5,7 +5,7 @@
 ![Automated](https://img.shields.io/badge/Automated-GitHub%20Actions-orange?logo=github)
 ![Cost](https://img.shields.io/badge/Cost-%240%2Fmo-brightgreen)
 
-> Automated bot that monitors flight prices from multiple airline sources and sends Telegram alerts when prices drop below your configured thresholds. Runs every 6 hours on GitHub Actions — completely free.
+> Automated bot that monitors flight prices from multiple airline sources and sends Telegram alerts when prices drop below your configured thresholds. Runs twice daily on GitHub Actions, with Google Flights prices checked through SerpApi.
 
 ---
 
@@ -17,7 +17,7 @@ Vi en Twitter la idea de un bot que avisara cuando los vuelos bajaran de cierto 
 
 Empecé investigando las APIs de distintas aerolíneas usando DevTools del navegador — básicamente ingeniería inversa para ver qué requests hacían las webs al buscar vuelos. La mayoría estaban protegidas con captchas, tokens JWT o sistemas anti-bot como Akamai. Solo encontré dos aerolíneas (Level y Sky) con APIs accesibles.
 
-Para cubrir el resto de aerolíneas, encontré `fast-flights`, una librería de Python que hace scraping de Google Flights simulando un navegador headless y devuelve los resultados de forma estructurada — sin necesidad de API key ni autenticación.
+Para cubrir rutas internacionales, el monitor usa SerpApi con el motor Google Flights Calendar. Una consulta devuelve precios totales de ida y vuelta para varias fechas de salida; la clave de API se guarda como secreto de GitHub y no se incorpora al código.
 
 Combiné ambos enfoques: APIs directas donde es posible, Google Flights como fallback universal.
 
@@ -35,7 +35,7 @@ El bot automatiza todo el proceso: consulta tres fuentes de datos cada 6 horas, 
 
 ## Features
 
-The bot monitors multiple routes simultaneously using three data sources: **Level Airlines API** (direct, no authentication required) for European routes, **Sky Airline API** (public API key) for regional South American routes, and **Google Flights** (via the `fast-flights` library) as a universal fallback covering all airlines worldwide.
+The bot monitors multiple routes simultaneously using three data sources: **Level Airlines API** (direct, no authentication required) for European routes, **Sky Airline API** (public API key) for regional South American routes, and **Google Flights** (through SerpApi's Google Flights Calendar engine) for date-window round-trip prices.
 
 Each route has configurable price thresholds in both USD and ARS, with automatic cross-currency comparison using a manually-set exchange rate. A smart deduplication system prevents you from receiving the same alert repeatedly — but if the price drops even further, you'll get a "price dropped more!" notification.
 
@@ -76,28 +76,18 @@ For full technical details, see [docs/api-investigation.md](docs/api-investigati
 
 ## Current Configuration
 
-**Active routes (as of Feb 2026):**
+**Monitor activo: Buenos Aires → Montería (MTR)**
 
 | Origin | Destination | Threshold | Trip Type |
 |--------|-------------|-----------|-----------|
-| Buenos Aires (EZE) | Rio de Janeiro (GIG) | < USD 350 | Round-trip 7-10 days |
-| Buenos Aires (EZE) | Maceio (MCZ) | < USD 400 | Round-trip 7-10 days |
-| Buenos Aires (EZE) | Salvador de Bahia (SSA) | < USD 400 | Round-trip 7-10 days |
-| Buenos Aires (EZE) | Natal (NAT) | < USD 400 | Round-trip 7-10 days |
-| Buenos Aires (EZE) | Fortaleza (FOR) | < USD 400 | Round-trip 7-10 days |
-| Buenos Aires (EZE) | Recife (REC) | < USD 400 | Round-trip 7-10 days |
-| Rosario (ROS) | Rio de Janeiro (GIG) | < USD 350 | Round-trip 7-10 days |
-| Rosario (ROS) | Maceio (MCZ) | < USD 400 | Round-trip 7-10 days |
-| Rosario (ROS) | Salvador de Bahia (SSA) | < USD 400 | Round-trip 7-10 days |
-| Rosario (ROS) | Natal (NAT) | < USD 400 | Round-trip 7-10 days |
-| Rosario (ROS) | Fortaleza (FOR) | < USD 400 | Round-trip 7-10 days |
-| Rosario (ROS) | Recife (REC) | < USD 400 | Round-trip 7-10 days |
+| EZE | MTR | ≤ USD 650 | Round trip, 20 days |
+| AEP | MTR | ≤ USD 650 | Round trip, 20 days |
 
-**Search parameters:**
-- Period: Next 2 months (March-April 2026)
-- Source: Google Flights
-- Frequency: Every 6 hours
-- Alert cooldown: 48 hours (no duplicate alerts)
+**Search window:** Departures 20–25 January 2027; each return is exactly 20 days after departure.  
+**Source:** Google Flights via SerpApi, Colombian market (`gl=co`).  
+**Schedule:** 06:00 and 18:00 UTC (03:00 and 15:00 Argentina time).  
+**Quota estimate:** Two origins × two scans per day ≈ 120 calendar searches per 30-day month.
+
 
 ## Route Coverage
 
@@ -149,8 +139,8 @@ python -m src.main --dry-run
 ### 5. Deploy to GitHub Actions
 1. Push to GitHub
 2. Go to repo Settings → Secrets → Actions
-3. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
-4. The bot will run automatically every 6 hours
+3. Add `SERPAPI_API_KEY`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
+4. The Montería monitor runs automatically twice daily
 
 ## Cost Analysis
 
@@ -159,7 +149,7 @@ python -m src.main --dry-run
 | GitHub Actions | $0 (free tier: 2,000 min/month for private, unlimited for public repos) |
 | Level API | $0 (no auth, public API) |
 | Sky API | $0 (public API key) |
-| Google Flights | $0 (fast-flights library, open source) |
+| SerpApi Google Flights Calendar | Free tier: 250 searches/month; this monitor uses about 120/month |
 | Telegram Bot API | $0 (free) |
 | **Total** | **$0/month** |
 
@@ -169,7 +159,7 @@ python -m src.main --dry-run
 |-----------|-----------|
 | Language | Python 3.11 |
 | HTTP Client | httpx (async) |
-| Google Flights | fast-flights |
+| Google Flights | SerpApi Google Flights Calendar API |
 | Notifications | Telegram Bot API (direct HTTP) |
 | Scheduling | GitHub Actions cron |
 | Config | JSON |
@@ -189,3 +179,20 @@ python -m src.main --dry-run
 ## License
 
 MIT — see [LICENSE](LICENSE) for details.
+
+
+## Monitor de Montería con SerpApi
+
+El workflow de GitHub Actions consulta EZE→MTR y AEP→MTR. Cada búsqueda cubre el rango del 20 al 25 de enero de 2027 y fija el regreso exactamente 20 días después. El mercado configurado es Colombia (`gl=co`), que fue el que devolvió las seis fechas para ambos aeropuertos en la prueba real.
+
+### Configuración de secretos
+
+En **Settings → Secrets and variables → Actions**, deben existir:
+- `SERPAPI_API_KEY`: clave de [SerpApi](https://serpapi.com/manage-api-key).
+- `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`: destino de las alertas.
+
+La clave de SerpApi se pasa al workflow como secreto y nunca se imprime en los logs. El workflow programado corre a las 06:00 y 18:00 UTC. El uso esperado es de unas 120 búsquedas mensuales, dejando margen para las pruebas manuales dentro del plan gratuito de 250 búsquedas.
+
+**Importante:** Google Flights Calendar devuelve las fechas y el precio total del viaje redondo, no los segmentos, el nombre de las aerolíneas ni el número de escalas. Las alertas muestran esos datos como desconocidos en lugar de inventarlos.
+
+Para validar el adaptador sin enviar mensajes a Telegram, usa **Actions → Test Google Flights SerpApi adapter → Run workflow**. La prueba en vivo está disponible manualmente y también se ejecuta en commits etiquetados con `[live-smoke]`.

@@ -1,29 +1,24 @@
-
 {
   "routes": [
     {
       "origin": "EZE",
       "destination": "MTR",
-      "sources": [
-        "google_flights",
-        "travelpayouts"
-      ],
+      "sources": ["google_flights"],
       "threshold_usd": 650,
       "depart_from": "2027-01-20",
       "depart_to": "2027-01-25",
-      "trip_type": "round_trip"
+      "trip_type": "round_trip",
+      "scan_step_days": 1
     },
     {
       "origin": "AEP",
       "destination": "MTR",
-      "sources": [
-        "google_flights",
-        "travelpayouts"
-      ],
+      "sources": ["google_flights"],
       "threshold_usd": 650,
       "depart_from": "2027-01-20",
       "depart_to": "2027-01-25",
-      "trip_type": "round_trip"
+      "trip_type": "round_trip",
+      "scan_step_days": 1
     }
   ],
   "settings": {

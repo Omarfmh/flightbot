@@ -1,0 +1,56 @@
+name: Test Google Flights SerpApi adapter
+
+on:
+  push:
+    paths:
+      - "src/adapters/google_flights.py"
+      - "src/notifier.py"
+      - "tests/test_google_flights.py"
+      - "requirements.txt"
+      - ".github/workflows/serpapi.yml"
+      - "scripts/serpapi_smoke.py"
+  pull_request:
+    paths:
+      - "src/adapters/google_flights.py"
+      - "src/notifier.py"
+      - "tests/test_google_flights.py"
+      - "requirements.txt"
+      - ".github/workflows/serpapi.yml"
+      - "scripts/serpapi_smoke.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run adapter tests
+        run: pytest -q tests/test_google_flights.py
+
+  live-serpapi-calendar-smoke:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[live-smoke]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Verify SerpApi key and Google Flights calendar
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+        run: python scripts/serpapi_smoke.py

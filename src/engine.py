@@ -37,10 +37,9 @@ async def run(
     """Execute the full price checking pipeline.
 
     Returns:
-        Total de precios recolectados. 0 indica una corrida vacía: o bien el
-        scraper está roto (como el mes mudo por el breaking change de
-        fast-flights 3.0) o Google bloqueó la IP. El caller debe tratarlo
-        como falla, no como éxito.
+        Total de precios recolectados. Una corrida vacía indica que Google Flights
+        no devolvió filas utilizables o que hubo un error de SerpApi; el caller
+        debe tratarlo como una falla visible, no como éxito silencioso.
 
     Flujo completo:
     1. Inicializar adapters y state manager
@@ -115,9 +114,9 @@ async def run(
     if routes and not all_results:
         # Sin emojis: el print de dry-run revienta en consolas Windows cp1252
         error_msg = (
-            "El bot terminó SIN recolectar ningún precio. "
-            "Probable rotura del scraper (fast-flights/Google) o bloqueo de IP. "
-            "Revisá los logs del workflow en GitHub Actions."
+            "El bot terminó SIN recolectar precios. "
+            "Revisá SERPAPI_API_KEY, la respuesta de Google Flights y los logs "
+            "del workflow en GitHub Actions."
         )
         logger.error(error_msg)
         if dry_run:

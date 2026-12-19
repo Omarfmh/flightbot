@@ -128,9 +128,12 @@ def _format_message(result: PriceResult, is_price_drop: bool = False) -> str:
         f"📅 {result.date}",
     ]
 
-    # Escalas
-    stops_text = "Directo" if result.stops == 0 else f"{result.stops} escala(s)"
-    lines.append(f"✈️ {stops_text}")
+    # The calendar API does not return flight segments or stop counts.
+    if result.stops < 0:
+        lines.append("✈️ Escalas: consultar itinerario en Google Flights")
+    else:
+        stops_text = "Directo" if result.stops == 0 else f"{result.stops} escala(s)"
+        lines.append(f"✈️ {stops_text}")
 
     # Número de vuelo (si está disponible)
     if result.flight_number:
