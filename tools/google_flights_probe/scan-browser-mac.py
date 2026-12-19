@@ -62,7 +62,7 @@ def build_url(departure: date) -> str:
 
 def parse_flights(body: str, departure: date) -> list[dict]:
     lines = [line.strip() for line in body.splitlines() if line.strip()]
-    starts = [i for i, line in enumerate(lines) if TIME_RE.fullmatch(line)]
+    # A real card begins with "departure time" followed by a standalone dash.\n    # Arrival times can also look like HH:MM AM/PM, so do not treat them as card starts.\n    starts = [\n        i for i, line in enumerate(lines[:-1])\n        if TIME_RE.fullmatch(line) and lines[i + 1] in {"–", "—", "-"}\n    ]
     flights: list[dict] = []
 
     for position, start in enumerate(starts):
