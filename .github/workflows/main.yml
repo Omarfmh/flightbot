@@ -1,0 +1,21 @@
+
+name: Test Google Flights Go
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Compile Google Flights probe
+        working-directory: tools/google_flights_probe
+        run: go build -v -o probe .
