@@ -2,6 +2,10 @@ name: Test Google Flights Go
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "tools/google_flights_probe/**"
+      - ".github/workflows/test-google-flights.yml"
 
 jobs:
   test:
