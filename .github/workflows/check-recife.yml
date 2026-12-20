@@ -8,7 +8,10 @@ on:
       - .github/workflows/check-recife.yml
       - config/routes-recife.json
   schedule:
-    - cron: '0 6,18 * * *'
+    # 00:00 Buenos Aires (UTC-3)
+    - cron: '0 3 * * *'
+    # 00:00 Colombia (UTC-5)
+    - cron: '0 5 * * *'
   workflow_dispatch:
 
 permissions:
