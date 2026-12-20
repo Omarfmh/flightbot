@@ -1,0 +1,42 @@
+name: Nala Top 10 Monteria fares
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - scripts/top10_monteria_report.py
+      - .github/workflows/top10-monteria.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  top10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Validate secrets
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          test -n "$SERPAPI_API_KEY" || { echo "::error::Falta SERPAPI_API_KEY"; exit 1; }
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Falta TELEGRAM_BOT_TOKEN"; exit 1; }
+          test -n "$TELEGRAM_CHAT_ID" || { echo "::error::Falta TELEGRAM_CHAT_ID"; exit 1; }
+      - name: Fetch and send the 10 cheapest fares (ignores price thresholds)
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/top10_monteria_report.py
