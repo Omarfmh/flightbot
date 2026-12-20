@@ -83,7 +83,7 @@ def format_report(
         "",
         "✈️ <b>BÚSQUEDA COMPARATIVA — BUENOS AIRES → COLOMBIA</b>",
         "Viaje redondo · duración exacta: 20 días.",
-        "Salidas: 15 ene–28 feb 2027 · regreso 20 días después (hasta 20 mar).",
+        "Salidas: 15–31 ene 2027 (última ida permitida: 31 ene) · regreso exactamente 20 días después (hasta 20 feb).",
         "Destinos comparados: Montería, Medellín, Cartagena y Barranquilla.",
         f"Combinaciones de fecha/aeropuerto evaluadas: {planned_combinations}.",
         "Aeropuertos de salida: EZE y AEP.",
