@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-20T16:20:07.478430+00:00",
+  "last_updated": "2026-12-20T16:24:12.259110+00:00",
   "alerts": [
     {
       "source": "google_flights",
@@ -3040,6 +3040,32 @@
       "currency": "USD",
       "stops": -1,
       "fetched_at": "2026-12-20T16:19:45.191633+00:00",
+      "route_key": "EZE-MDE-2027-01-30 → 2027-02-19",
+      "is_price_drop": false
+    },
+    {
+      "source": "google_flights",
+      "airline": "Tarifa calendario Google Flights",
+      "origin": "EZE",
+      "destination": "MDE",
+      "date": "2027-01-29 → 2027-02-18",
+      "price": 737.0,
+      "currency": "USD",
+      "stops": -1,
+      "fetched_at": "2026-12-20T16:23:58.805343+00:00",
+      "route_key": "EZE-MDE-2027-01-29 → 2027-02-18",
+      "is_price_drop": false
+    },
+    {
+      "source": "google_flights",
+      "airline": "Tarifa calendario Google Flights",
+      "origin": "EZE",
+      "destination": "MDE",
+      "date": "2027-01-30 → 2027-02-19",
+      "price": 742.0,
+      "currency": "USD",
+      "stops": -1,
+      "fetched_at": "2026-12-20T16:23:58.805346+00:00",
       "route_key": "EZE-MDE-2027-01-30 → 2027-02-19",
       "is_price_drop": false
     }
