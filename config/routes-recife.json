@@ -15,32 +15,6 @@
     },
     {
       "origin": "EZE",
-      "destination": "MDE",
-      "sources": [
-        "google_flights"
-      ],
-      "min_threshold_usd": 650,
-      "threshold_usd": 759,
-      "depart_from": "2027-01-15",
-      "depart_to": "2027-01-31",
-      "trip_type": "round_trip",
-      "scan_step_days": 1
-    },
-    {
-      "origin": "EZE",
-      "destination": "CTG",
-      "sources": [
-        "google_flights"
-      ],
-      "min_threshold_usd": 650,
-      "threshold_usd": 759,
-      "depart_from": "2027-01-15",
-      "depart_to": "2027-01-31",
-      "trip_type": "round_trip",
-      "scan_step_days": 1
-    },
-    {
-      "origin": "EZE",
       "destination": "BAQ",
       "sources": [
         "google_flights"
@@ -55,32 +29,6 @@
     {
       "origin": "AEP",
       "destination": "MTR",
-      "sources": [
-        "google_flights"
-      ],
-      "min_threshold_usd": 650,
-      "threshold_usd": 759,
-      "depart_from": "2027-01-15",
-      "depart_to": "2027-01-31",
-      "trip_type": "round_trip",
-      "scan_step_days": 1
-    },
-    {
-      "origin": "AEP",
-      "destination": "MDE",
-      "sources": [
-        "google_flights"
-      ],
-      "min_threshold_usd": 650,
-      "threshold_usd": 759,
-      "depart_from": "2027-01-15",
-      "depart_to": "2027-01-31",
-      "trip_type": "round_trip",
-      "scan_step_days": 1
-    },
-    {
-      "origin": "AEP",
-      "destination": "CTG",
       "sources": [
         "google_flights"
       ],
