@@ -6,6 +6,10 @@ Google Flights Calendar returns date/price options, not individual itineraries.
 import asyncio
 import logging
 import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from datetime import date
 from urllib.parse import urlencode
 
