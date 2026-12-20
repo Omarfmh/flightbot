@@ -1,7 +1,6 @@
-"""One-time resend of the 12 previously observed Monteria fares.
+"""One-time resend of the sub-USD 700 Monteria fare captured in the alert history.
 
-This is a historical resend: it deliberately does not query prices again,
-does not write alert state, and does not mark the fares as newly discovered.
+This is a historical resend: it does not query prices or modify alert state.
 """
 
 import asyncio
@@ -20,22 +19,11 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 
-# Prices recovered from the successful Google Flights calendar smoke test
-# on 2026-12-19 at 17:31 UTC. Each return date is exactly 20 days later.
-CAPTURED_AT = "2026-12-19T17:31:27+00:00"
-PREVIOUS_FARES = [
-    ("EZE", "2027-01-20 → 2027-02-09", 1021.00),
-    ("EZE", "2027-01-21 → 2027-02-10", 1187.00),
-    ("EZE", "2027-01-22 → 2027-02-11", 1022.00),
-    ("EZE", "2027-01-23 → 2027-02-12", 919.00),
-    ("EZE", "2027-01-24 → 2027-02-13", 1114.00),
-    ("EZE", "2027-01-25 → 2027-02-14", 1038.00),
-    ("AEP", "2027-01-20 → 2027-02-09", 1021.00),
-    ("AEP", "2027-01-21 → 2027-02-10", 1070.00),
-    ("AEP", "2027-01-22 → 2027-02-11", 939.00),
-    ("AEP", "2027-01-23 → 2027-02-12", 919.00),
-    ("AEP", "2027-01-24 → 2027-02-13", 1009.00),
-    ("AEP", "2027-01-25 → 2027-02-14", 1026.00),
+# Fare captured from Google Flights Calendar on 2026-12-20.
+# AEP → MTR, round trip, exactly 20 days.
+CAPTURED_AT = "2026-12-20T16:14:26+00:00"
+FARES = [
+    ("AEP", "2027-02-25 → 2027-03-17", 651.00),
 ]
 
 
@@ -49,7 +37,7 @@ async def main() -> int:
     sent = 0
     failed = []
 
-    for index, (origin, dates, price) in enumerate(PREVIOUS_FARES):
+    for origin, dates, price in FARES:
         result = PriceResult(
             source="google_flights",
             airline="Tarifa calendario Google Flights",
@@ -65,20 +53,13 @@ async def main() -> int:
 
         if await send_alert(token, chat_id, result):
             sent += 1
-            print(f"REENVIADA {sent}/12: {result.route_key} — {result.display_price}")
+            print(f"REENVIADA: {result.route_key} — {result.display_price}")
         else:
             failed.append(result.route_key)
             print(f"ERROR al reenviar: {result.route_key}")
 
-        # Telegram recommends no more than one message per second to a chat.
-        if index < len(PREVIOUS_FARES) - 1:
-            await asyncio.sleep(1.2)
-
-    print(f"Resumen del reenvío: {sent}/12 enviadas; {len(failed)} fallidas.")
-    if failed:
-        print("Fallidas: " + ", ".join(failed))
-        return 1
-    return 0
+    print(f"Resumen del reenvío: {sent}/{len(FARES)} enviadas; {len(failed)} fallidas.")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
