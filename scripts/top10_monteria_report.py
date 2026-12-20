@@ -54,7 +54,13 @@ async def collect_fares() -> tuple[list[PriceResult], int]:
             continue
         dates = adapter._build_scan_dates(route, date.today())
         planned_combinations += len(dates)
-        fares = await adapter.fetch_prices(route)
+        try:
+            fares = await adapter.fetch_prices(route)
+        except (RuntimeError, httpx.HTTPError) as exc:
+            # A calendar search can legitimately return no results for one airport pair.
+            # Preserve the remaining route results instead of aborting the whole report.
+            logger.warning("%s→%s: búsqueda sin resultados (%s). Se continúa con la siguiente ruta.", route.origin, route.destination, exc)
+            continue
         logger.info("%s→%s: %d precios para %d fechas de salida", route.origin, route.destination, len(fares), len(dates))
         all_fares.extend(fares)
 
@@ -102,7 +108,7 @@ def format_report(
     if not selected:
         lines.append("Google Flights no devolvió tarifas para las fechas configuradas.")
     lines.extend([
-        f"💱 Conversión: 1 USD = COP $ {usd_cop:,.2f}",
+        f"💱 Conversión aplicada a todos los precios: 1 USD = COP $ {usd_cop:,.2f}",
         f"Actualización de tasa: {fx_updated}",
         "",
         "<i>Precios orientativos del calendario de Google Flights. No representan un itinerario individual confirmado. Verifica tarifa, escalas, equipaje y disponibilidad al abrir cada búsqueda.</i>",
@@ -142,7 +148,7 @@ async def main() -> int:
         min(len(fares), TOP_N),
     )
     for index, fare in enumerate(fares[:TOP_N], start=1):
-        logger.info("%02d %s→%s %s USD %.2f", index, fare.origin, fare.destination, fare.date, fare.price)
+        logger.info("%02d %s→%s %s | USD %.2f | COP %.0f", index, fare.origin, fare.destination, fare.date, fare.price, fare.price * usd_cop)
     return 0
 
 
