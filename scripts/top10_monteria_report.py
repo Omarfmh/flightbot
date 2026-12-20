@@ -1,4 +1,4 @@
-"""Compare the cheapest 20-day Buenos Aires-Colombia date combinations and notify Telegram.
+"""Compare the cheapest 20-day Buenos Aires-Colombia date combinations (Jan 15–31 departures) and notify Telegram.
 
 Searches every departure date for MTR, MDE, CTG, and BAQ from both EZE and AEP.
 The report ignores price thresholds and alert cooldowns, and includes the ten
