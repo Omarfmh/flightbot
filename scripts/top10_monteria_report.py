@@ -1,6 +1,6 @@
 """Compare the cheapest 20-day Buenos Aires-Colombia date combinations (Jan 15–31 departures) and notify Telegram.
 
-Searches every departure date for MTR, MDE, CTG, and BAQ from both EZE and AEP.
+Searches every departure date for MTR and BAQ from both EZE and AEP.
 The report ignores price thresholds and alert cooldowns, and includes the ten
 cheapest round-trip calendar fares with live USD/COP conversion.
 Google Flights Calendar returns date/price options, not individual itineraries.
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 TOP_N = 10
-DESTINATIONS = {"MTR": "Montería", "MDE": "Medellín", "CTG": "Cartagena", "BAQ": "Barranquilla"}
+DESTINATIONS = {"MTR": "Montería", "BAQ": "Barranquilla"}
 ORIGINS = {"EZE", "AEP"}
 
 
@@ -65,7 +65,7 @@ async def collect_fares() -> tuple[list[PriceResult], int]:
         all_fares.extend(fares)
 
     if planned_combinations == 0:
-        raise RuntimeError("La configuración no contiene fechas futuras para EZE/AEP→MTR/MDE/CTG/BAQ.")
+        raise RuntimeError("La configuración no contiene fechas futuras para EZE/AEP→MTR/BAQ.")
 
     sorted_fares = sorted(all_fares, key=lambda fare: fare.price)
     return sorted_fares, planned_combinations
@@ -81,17 +81,17 @@ def format_report(
     lines = [
         "Hola , soy nala y encontre estos vuelos para que me vengas a ver",
         "",
-        "✈️ <b>BÚSQUEDA COMPARATIVA — BUENOS AIRES → COLOMBIA</b>",
+        "✈️ <b>BÚSQUEDA COMPARATIVA — BUENOS AIRES → MONTERÍA / BARRANQUILLA</b>",
         "Viaje redondo · duración exacta: 20 días.",
         "Salidas: 15–31 ene 2027 (última ida permitida: 31 ene) · regreso exactamente 20 días después (hasta 20 feb).",
-        "Destinos comparados: Montería, Medellín, Cartagena y Barranquilla.",
+        "Destinos comparados: Montería y Barranquilla.",
         f"Combinaciones de fecha/aeropuerto evaluadas: {planned_combinations}.",
         "Aeropuertos de salida: EZE y AEP.",
         "",
         "📊 <b>MEJOR PRECIO ENCONTRADO POR DESTINO</b>",
         *[f"• {DESTINATIONS[dest]}: USD {min((f.price for f in fares if f.destination == dest), default=float('inf')):,.2f} · COP $ {round(min((f.price for f in fares if f.destination == dest), default=0) * usd_cop):,.0f}" if any(f.destination == dest for f in fares) else f"• {DESTINATIONS[dest]}: sin tarifas" for dest in DESTINATIONS],
         "",
-        f"🏆 <b>LAS {min(TOP_N, len(selected))} COMBINACIONES MÁS BARATAS ENTRE LOS 4 DESTINOS</b>",
+        f"🏆 <b>LAS {min(TOP_N, len(selected))} COMBINACIONES MÁS BARATAS ENTRE LOS 2 DESTINOS</b>",
         "Ordenadas de menor a mayor precio:",
         "",
     ]
