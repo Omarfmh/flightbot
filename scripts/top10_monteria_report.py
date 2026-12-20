@@ -1,6 +1,6 @@
-"""Find the cheapest 20-day Buenos Aires-Monteria date combinations and notify Telegram.
+"""Compare the cheapest 20-day Buenos Aires-Colombia date combinations and notify Telegram.
 
-Searches every departure date in the configured window from both EZE and AEP.
+Searches every departure date for MTR, MDE, CTG, and BAQ from both EZE and AEP.
 The report ignores price thresholds and alert cooldowns, and includes the ten
 cheapest round-trip calendar fares with live USD/COP conversion.
 Google Flights Calendar returns date/price options, not individual itineraries.
@@ -142,7 +142,7 @@ async def main() -> int:
         min(len(fares), TOP_N),
     )
     for index, fare in enumerate(fares[:TOP_N], start=1):
-        logger.info("%02d %s→MTR %s USD %.2f", index, fare.origin, fare.date, fare.price)
+        logger.info("%02d %s→%s %s USD %.2f", index, fare.origin, fare.destination, fare.date, fare.price)
     return 0
 
 
