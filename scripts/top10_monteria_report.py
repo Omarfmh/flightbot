@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 TOP_N = 10
-DESTINATION = "MTR"
+DESTINATIONS = {"MTR": "Montería", "MDE": "Medellín", "CTG": "Cartagena", "BAQ": "Barranquilla"}
 ORIGINS = {"EZE", "AEP"}
 
 
@@ -43,37 +43,26 @@ def get_usd_cop_rate() -> tuple[float, str]:
     return rate, str(payload.get("time_last_update_utc", "actualización no informada"))
 
 
-async def collect_fares() -> tuple[list[PriceResult], int, int, int, int]:
+async def collect_fares() -> tuple[list[PriceResult], int]:
     routes, settings = load_config()
     adapter = GoogleFlightsAdapter(settings)
     all_fares: list[PriceResult] = []
     planned_combinations = 0
-    start_dates: list[date] = []
-    end_dates: list[date] = []
 
     for route in routes:
-        if route.destination != DESTINATION or route.origin not in ORIGINS:
+        if route.destination not in DESTINATIONS or route.origin not in ORIGINS:
             continue
         dates = adapter._build_scan_dates(route, date.today())
         planned_combinations += len(dates)
-        if dates:
-            start_dates.append(min(dates))
-            end_dates.append(max(dates))
         fares = await adapter.fetch_prices(route)
         logger.info("%s→%s: %d precios para %d fechas de salida", route.origin, route.destination, len(fares), len(dates))
         all_fares.extend(fares)
 
-    if not start_dates:
-        raise RuntimeError("La configuración no contiene fechas futuras para EZE/AEP→MTR.")
+    if planned_combinations == 0:
+        raise RuntimeError("La configuración no contiene fechas futuras para EZE/AEP→MTR/MDE/CTG/BAQ.")
 
     sorted_fares = sorted(all_fares, key=lambda fare: fare.price)
-    return (
-        sorted_fares,
-        planned_combinations,
-        min(start_dates).day,
-        max(end_dates).day,
-        len(start_dates),
-    )
+    return sorted_fares, planned_combinations
 
 
 def format_report(
@@ -86,13 +75,17 @@ def format_report(
     lines = [
         "Hola , soy nala y encontre estos vuelos para que me vengas a ver",
         "",
-        "✈️ <b>BÚSQUEDA DE LA FECHA MÁS BARATA — BUENOS AIRES → MONTERÍA</b>",
+        "✈️ <b>BÚSQUEDA COMPARATIVA — BUENOS AIRES → COLOMBIA</b>",
         "Viaje redondo · duración exacta: 20 días.",
-        "Salidas: 15 ene–8 feb 2027 · regreso máximo: 28 feb 2027.",
+        "Salidas: 15 ene–28 feb 2027 · regreso 20 días después (hasta 20 mar).",
+        "Destinos comparados: Montería, Medellín, Cartagena y Barranquilla.",
         f"Combinaciones de fecha/aeropuerto evaluadas: {planned_combinations}.",
         "Aeropuertos de salida: EZE y AEP.",
         "",
-        f"🏆 <b>LAS {min(TOP_N, len(selected))} COMBINACIONES MÁS BARATAS</b>",
+        "📊 <b>MEJOR PRECIO ENCONTRADO POR DESTINO</b>",
+        *[f"• {DESTINATIONS[dest]}: USD {min((f.price for f in fares if f.destination == dest), default=float('inf')):,.2f} · COP $ {round(min((f.price for f in fares if f.destination == dest), default=0) * usd_cop):,.0f}" if any(f.destination == dest for f in fares) else f"• {DESTINATIONS[dest]}: sin tarifas" for dest in DESTINATIONS],
+        "",
+        f"🏆 <b>LAS {min(TOP_N, len(selected))} COMBINACIONES MÁS BARATAS ENTRE LOS 4 DESTINOS</b>",
         "Ordenadas de menor a mayor precio:",
         "",
     ]
@@ -100,7 +93,7 @@ def format_report(
         cop = round(fare.price * usd_cop)
         marker = " 🏆 MÁS BARATA" if index == 1 else ""
         lines.extend([
-            f"<b>{index}. {fare.origin} → MTR{marker}</b>",
+            f"<b>{index}. {fare.origin} → {fare.destination} ({DESTINATIONS.get(fare.destination, fare.destination)}){marker}</b>",
             f"📅 Ida y vuelta: {fare.date}",
             f"💵 USD {fare.price:,.2f} · <b>COP $ {cop:,.0f}</b>",
             f'🔗 <a href="{_google_flights_search_url(fare)}">Ver opciones en Google Flights</a>',
@@ -125,9 +118,9 @@ async def main() -> int:
     if not os.getenv("SERPAPI_API_KEY"):
         raise RuntimeError("Falta SERPAPI_API_KEY.")
 
-    fares, planned_combinations, _, _, _ = await collect_fares()
+    fares, planned_combinations = await collect_fares()
     if not fares:
-        raise RuntimeError("No se obtuvieron precios de EZE/AEP→MTR; no se envió un reporte vacío.")
+        raise RuntimeError("No se obtuvieron precios de EZE/AEP→MTR/MDE/CTG/BAQ; no se envió un reporte vacío.")
 
     usd_cop, fx_updated = get_usd_cop_rate()
     message = format_report(fares, usd_cop, fx_updated, planned_combinations)

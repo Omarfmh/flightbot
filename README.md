@@ -76,7 +76,7 @@ For full technical details, see [docs/api-investigation.md](docs/api-investigati
 
 ## Current Configuration
 
-**Monitor activo: Buenos Aires → Montería (MTR)**
+**Monitor activo: Buenos Aires → Montería (MTR), Medellín (MDE), Cartagena (CTG) y Barranquilla (BAQ)**
 
 | Origin | Destination | Threshold | Trip Type |
 |--------|-------------|-----------|-----------|
@@ -84,7 +84,7 @@ For full technical details, see [docs/api-investigation.md](docs/api-investigati
 | AEP | MTR | USD 650–759 (inclusive) | Round trip, 20 days |
 
 **Price range:** Alerts only for complete round-trip fares from USD 650 to USD 1,500, inclusive.  
-**Search window:** Departures 20–25 January 2027; each return is exactly 20 days after departure.  
+**Search window:** Departures 15 January–28 February 2027; each return is exactly 20 days after departure.  
 **Source:** Google Flights via SerpApi, Colombian market (`gl=co`).  
 **Schedule:** 06:00 and 18:00 UTC (03:00 and 15:00 Argentina time).  
 **Quota estimate:** Two origins × two scans per day ≈ 120 calendar searches per 30-day month.
@@ -184,7 +184,7 @@ MIT — see [LICENSE](LICENSE) for details.
 
 ## Monitor de Montería con SerpApi
 
-El workflow de GitHub Actions consulta EZE→MTR y AEP→MTR. Cada búsqueda cubre el rango del 20 al 25 de enero de 2027 y fija el regreso exactamente 20 días después. El mercado configurado es Colombia (`gl=co`), que fue el que devolvió las seis fechas para ambos aeropuertos en la prueba real.
+El workflow de GitHub Actions compara EZE/AEP→MTR, MDE, CTG y BAQ. Cada búsqueda cubre salidas del 15 de enero al 28 de febrero de 2027 y fija el regreso exactamente 20 días después. El mercado configurado es Colombia (`gl=co`), que fue el que devolvió las seis fechas para ambos aeropuertos en la prueba real.
 
 ### Configuración de secretos
 
