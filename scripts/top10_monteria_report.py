@@ -1,17 +1,18 @@
-"""Send the ten cheapest Monteria round-trip calendar fares to Telegram.
+"""Find the cheapest 20-day Buenos Aires-Monteria date combinations and notify Telegram.
 
-This report deliberately ignores configured price thresholds and alert cooldowns.
+Searches every departure date in the configured window from both EZE and AEP.
+The report ignores price thresholds and alert cooldowns, and includes the ten
+cheapest round-trip calendar fares with live USD/COP conversion.
 Google Flights Calendar returns date/price options, not individual itineraries.
 """
 import asyncio
 import logging
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from datetime import date
-from urllib.parse import urlencode
 
 import httpx
 
@@ -25,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 TOP_N = 10
+DESTINATION = "MTR"
+ORIGINS = {"EZE", "AEP"}
 
 
 def get_usd_cop_rate() -> tuple[float, str]:
@@ -40,35 +43,66 @@ def get_usd_cop_rate() -> tuple[float, str]:
     return rate, str(payload.get("time_last_update_utc", "actualización no informada"))
 
 
-async def collect_fares():
+async def collect_fares() -> tuple[list[PriceResult], int, int, int, int]:
     routes, settings = load_config()
     adapter = GoogleFlightsAdapter(settings)
-    all_fares = []
+    all_fares: list[PriceResult] = []
+    planned_combinations = 0
+    start_dates: list[date] = []
+    end_dates: list[date] = []
+
     for route in routes:
-        if route.destination != "MTR" or route.origin not in {"EZE", "AEP"}:
+        if route.destination != DESTINATION or route.origin not in ORIGINS:
             continue
+        dates = adapter._build_scan_dates(route, date.today())
+        planned_combinations += len(dates)
+        if dates:
+            start_dates.append(min(dates))
+            end_dates.append(max(dates))
         fares = await adapter.fetch_prices(route)
-        logger.info("%s→%s: %d precios", route.origin, route.destination, len(fares))
+        logger.info("%s→%s: %d precios para %d fechas de salida", route.origin, route.destination, len(fares), len(dates))
         all_fares.extend(fares)
-    return sorted(all_fares, key=lambda fare: fare.price)
+
+    if not start_dates:
+        raise RuntimeError("La configuración no contiene fechas futuras para EZE/AEP→MTR.")
+
+    sorted_fares = sorted(all_fares, key=lambda fare: fare.price)
+    return (
+        sorted_fares,
+        planned_combinations,
+        min(start_dates).day,
+        max(end_dates).day,
+        len(start_dates),
+    )
 
 
-def format_report(fares: list[PriceResult], usd_cop: float, fx_updated: str) -> str:
+def format_report(
+    fares: list[PriceResult],
+    usd_cop: float,
+    fx_updated: str,
+    planned_combinations: int,
+) -> str:
     selected = fares[:TOP_N]
     lines = [
         "Hola , soy nala y encontre estos vuelos para que me vengas a ver",
         "",
-        "✈️ <b>TOP 10 — Buenos Aires → Montería</b>",
-        "Ordenados del menor precio al mayor.",
-        "Viaje redondo · regreso 20 días después de la salida.",
+        "✈️ <b>BÚSQUEDA DE LA FECHA MÁS BARATA — BUENOS AIRES → MONTERÍA</b>",
+        "Viaje redondo · duración exacta: 20 días.",
+        "Salidas: 15 ene–8 feb 2027 · regreso máximo: 28 feb 2027.",
+        f"Combinaciones de fecha/aeropuerto evaluadas: {planned_combinations}.",
+        "Aeropuertos de salida: EZE y AEP.",
+        "",
+        f"🏆 <b>LAS {min(TOP_N, len(selected))} COMBINACIONES MÁS BARATAS</b>",
+        "Ordenadas de menor a mayor precio:",
         "",
     ]
     for index, fare in enumerate(selected, start=1):
         cop = round(fare.price * usd_cop)
+        marker = " 🏆 MÁS BARATA" if index == 1 else ""
         lines.extend([
-            f"<b>{index}. {fare.origin} → MTR</b>",
-            f"📅 {fare.date}",
-            f"💵 USD {fare.price:,.0f} · <b>COP $ {cop:,.0f}</b>",
+            f"<b>{index}. {fare.origin} → MTR{marker}</b>",
+            f"📅 Ida y vuelta: {fare.date}",
+            f"💵 USD {fare.price:,.2f} · <b>COP $ {cop:,.0f}</b>",
             f'🔗 <a href="{_google_flights_search_url(fare)}">Ver opciones en Google Flights</a>',
             "",
         ])
@@ -78,7 +112,7 @@ def format_report(fares: list[PriceResult], usd_cop: float, fx_updated: str) -> 
         f"💱 Conversión: 1 USD = COP $ {usd_cop:,.2f}",
         f"Actualización de tasa: {fx_updated}",
         "",
-        "<i>Precios orientativos del calendario de Google Flights. Confirma tarifa, equipaje y disponibilidad al abrir el itinerario.</i>",
+        "<i>Precios orientativos del calendario de Google Flights. No representan un itinerario individual confirmado. Verifica tarifa, escalas, equipaje y disponibilidad al abrir cada búsqueda.</i>",
     ])
     return "\n".join(lines)
 
@@ -91,11 +125,12 @@ async def main() -> int:
     if not os.getenv("SERPAPI_API_KEY"):
         raise RuntimeError("Falta SERPAPI_API_KEY.")
 
-    fares = await collect_fares()
+    fares, planned_combinations, _, _, _ = await collect_fares()
     if not fares:
         raise RuntimeError("No se obtuvieron precios de EZE/AEP→MTR; no se envió un reporte vacío.")
+
     usd_cop, fx_updated = get_usd_cop_rate()
-    message = format_report(fares, usd_cop, fx_updated)
+    message = format_report(fares, usd_cop, fx_updated, planned_combinations)
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     response = httpx.post(
         url,
@@ -106,7 +141,13 @@ async def main() -> int:
     body = response.json()
     if not body.get("ok"):
         raise RuntimeError(f"Telegram rejected the report: {body}")
-    logger.info("Reporte enviado: %d tarifas disponibles; %d incluidas.", len(fares), min(len(fares), TOP_N))
+
+    logger.info(
+        "Reporte enviado: %d combinaciones de fecha/aeropuerto planificadas; %d tarifas encontradas; %d incluidas.",
+        planned_combinations,
+        len(fares),
+        min(len(fares), TOP_N),
+    )
     for index, fare in enumerate(fares[:TOP_N], start=1):
         logger.info("%02d %s→MTR %s USD %.2f", index, fare.origin, fare.date, fare.price)
     return 0
